@@ -85,7 +85,7 @@ export const AttendanceJournal: React.FC = () => {
     currentUser?.role === UserRole.ADMIN || currentUser?.role === UserRole.STAFF;
 
   const [printDoc, setPrintDoc] = useState<{ type: 'boletim' | 'boletim_sala' | 'diario_notas' | 'diario_freq' | 'mapa_notas' } | null>(null);
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'unsaved' | 'saving' | 'saved'>('idle');
+  const [estadoSalvamento, setSaveStatus] = useState<'idle' | 'unsaved' | 'saved'>('idle');
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
   // Sobe quando uma data digitada é recusada, para os campos MM/DD voltarem ao valor que vale.
   const [versaoCampos, setVersaoCampos] = useState(0);
@@ -93,28 +93,30 @@ export const AttendanceJournal: React.FC = () => {
   // Situação REAL da gravação (ver comentário mais abaixo). Fica ANTES do `return` de
   // "Nenhum Diário Ativo" para o número de hooks ser sempre o mesmo.
   const gravacao = statusGravacaoAulas(activeClassId, activeSubjectId);
-  const gravacaoAnteriorRef = React.useRef(gravacao.pendentes);
+  const saveStatus = gravacao.pendentes > 0 ? 'saving' : estadoSalvamento;
+  const diarioId = JSON.stringify([activeClassId, activeSubjectId]);
+  const gravacaoAnteriorRef = React.useRef({ diarioId, pendentes: gravacao.pendentes });
   useEffect(() => {
-    if (gravacaoAnteriorRef.current > 0 && gravacao.pendentes === 0 && gravacao.bloqueadas === 0) {
+    const anterior = gravacaoAnteriorRef.current;
+    gravacaoAnteriorRef.current = { diarioId, pendentes: gravacao.pendentes };
+    if (anterior.diarioId !== diarioId) {
+      setSaveStatus('idle');
+      return;
+    }
+    if (anterior.pendentes > 0 && gravacao.pendentes === 0 && gravacao.bloqueadas === 0 && aulasCarregadas) {
       setSaveStatus('saved');
       const relogio = setTimeout(() => setSaveStatus('idle'), 3000);
-      gravacaoAnteriorRef.current = gravacao.pendentes;
       return () => clearTimeout(relogio);
     }
-    gravacaoAnteriorRef.current = gravacao.pendentes;
-  }, [gravacao.pendentes, gravacao.bloqueadas]);
+  }, [diarioId, gravacao.pendentes, gravacao.bloqueadas, aulasCarregadas]);
 
   const handleSaveAttendance = () => {
-    if (isLocked) return;
-    setSaveStatus('saving');
-    setTimeout(() => {
-      setSaveStatus('saved');
-      setTimeout(() => {
-        setSaveStatus('idle');
-      }, 3000);
-    }, 800);
+    // Sair do campo confirma a edição e permite que o envio automático comece.
+    if (document.activeElement instanceof HTMLInputElement) {
+      document.activeElement.blur();
+    }
   };
-  
+
   const targetClass = classes.find(c => c.id === activeClassId);
   const targetSubject = subjects.find(s => s.id === activeSubjectId);
   
