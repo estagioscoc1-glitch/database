@@ -148,25 +148,6 @@ export const AttendanceJournal: React.FC = () => {
     return true;
   };
 
-  /** Até 2 colunas com a mesma data no mesmo diário (2 aulas dadas no dia — pedido da escola em 17/11/2026);
-   *  a 3ª coluna com a mesma data é barrada, porque repetição de 3 ou mais quase sempre é aula lançada em dobro. */
-  const MAX_COLUNAS_MESMA_DATA = 2;
-  const bloqueiaDataRepetida = (dateStr: string, ignorarId: string | null = null): boolean => {
-    const [, mes, dia] = dateStr.split('-');
-    if (mes === '00' || dia === '00') return false; // data ainda incompleta (só o mês ou só o dia digitado)
-    const colunas = subjectSessions
-      .map((s, i) => ({ s, i }))
-      .filter(({ s }) => s.date === dateStr && s.id !== ignorarId);
-    if (colunas.length < MAX_COLUNAS_MESMA_DATA) return false;
-    const [, mm, dd] = dateStr.split('-');
-    setVersaoCampos(v => v + 1);
-    setWarningMessage(
-      `Já existem ${colunas.length} colunas com a data ${dd}/${mm} neste diário (colunas ${colunas.map(({ i }) => i + 1).join(' e ')}). ` +
-      `O limite é ${MAX_COLUNAS_MESMA_DATA} colunas por dia. Para registrar mais aulas no mesmo dia, use o botão de quantidade de aulas (1, 2 ou 4) no topo de uma dessas colunas.`
-    );
-    return true;
-  };
-
   const isLocked = isClassDefinitiveLocked(targetClass) && currentUser?.role !== 'ADMIN';
   const isAutoLockedDefinitive = autoLockEnabled && calendarEvents.find(e => e.type === 'DEFINITIVE_CLOSING')?.date && simulatedDate >= (calendarEvents.find(e => e.type === 'DEFINITIVE_CLOSING')?.date || '') && currentUser?.role !== 'ADMIN';
 
@@ -414,7 +395,6 @@ export const AttendanceJournal: React.FC = () => {
     if (col.id) {
       const existingSession = subjectSessions.find(s => s.id === col.id);
       if (existingSession) {
-        if (bloqueiaDataRepetida(dateStr, col.id)) return;
         saveAttendanceSession({
           ...existingSession,
           date: dateStr
@@ -422,7 +402,7 @@ export const AttendanceJournal: React.FC = () => {
       }
     } else {
       if (!cleanMonth) return; // Don't create session for an empty month if it doesn't exist
-      if (bloqueiaDataNovaSemCarga() || bloqueiaDataRepetida(dateStr)) return;
+      if (bloqueiaDataNovaSemCarga()) return;
       const records: { [studentId: string]: 'P' | 'F' } = {};
       classStudents.forEach(std => {
         records[std.id] = 'P';
@@ -452,7 +432,6 @@ export const AttendanceJournal: React.FC = () => {
     if (col.id) {
       const existingSession = subjectSessions.find(s => s.id === col.id);
       if (existingSession) {
-        if (bloqueiaDataRepetida(dateStr, col.id)) return;
         saveAttendanceSession({
           ...existingSession,
           date: dateStr
@@ -460,7 +439,7 @@ export const AttendanceJournal: React.FC = () => {
       }
     } else {
       if (!cleanDay) return; // Don't create session for an empty day if it doesn't exist
-      if (bloqueiaDataNovaSemCarga() || bloqueiaDataRepetida(dateStr)) return;
+      if (bloqueiaDataNovaSemCarga()) return;
       const records: { [studentId: string]: 'P' | 'F' } = {};
       classStudents.forEach(std => {
         records[std.id] = 'P';
@@ -525,7 +504,7 @@ export const AttendanceJournal: React.FC = () => {
         });
       }
     } else {
-      if (bloqueiaDataNovaSemCarga() || bloqueiaDataRepetida(dateStr)) return;
+      if (bloqueiaDataNovaSemCarga()) return;
       const records: { [studentId: string]: 'P' | 'F' } = {};
       classStudents.forEach(std => {
         records[std.id] = std.id === studentId ? value : 'P';
