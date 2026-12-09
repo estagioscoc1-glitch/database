@@ -34,7 +34,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
     classes, subjects, grades, users, courses, attendance,
     getStudentAbsences, getStudentAttendanceGrid, currentPeriod, calendarEvents, simulatedDate
   } = useApp();
-  // true = esconder Conceito/Resultado desta turma (só quando pedido pela tela do aluno).
+  // true = esconder AFC, EX, CS, PF, Conceito e Resultado desta turma (só quando pedido pela tela do aluno).
   const esconderResultado = (turma: { year: number; semester: number } | null | undefined) =>
     !!ocultarResultadoAteConselho && !!turma && !resultadoLiberado(turma, currentPeriod, calendarEvents, simulatedDate);
   const avisoConselho = avisoResultadoConselho(calendarEvents, currentPeriod);
@@ -1654,7 +1654,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
 
                 {/* BOLETIM TABLE */}
                 {documentType === 'boletim' && targetStudent && (() => {
-                  // Turma do período em andamento, antes do Conselho: sem Conceito/Resultado (só quando pedido pela tela do aluno).
+                  // Turma do período em andamento, antes do Conselho: sem AFC, EX, CS, PF, Conceito e Resultado (só quando pedido pela tela do aluno).
                   const ocultaRes = esconderResultado(targetClass);
                   return (
                   <div className="overflow-hidden mb-4">
@@ -1663,10 +1663,12 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
                         <col /> {/* Disciplinas */}
                         <col style={{ width: '50px' }} />
                         <col style={{ width: '50px' }} />
+                        {!ocultaRes && (<>
                         <col style={{ width: '50px' }} />
                         <col style={{ width: '40px' }} />
                         <col style={{ width: '40px' }} />
                         <col style={{ width: '50px' }} />
+                        </>)}
                         <col style={{ width: '60px' }} />
                         {!ocultaRes && <col style={{ width: '65px' }} />}
                         {!ocultaRes && <col style={{ width: '85px' }} />}
@@ -1676,10 +1678,12 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
                           <th className="py-1.5 px-2 border-r border-black">Disciplinas</th>
                           <th className="py-1.5 px-1.5 text-center border-r border-black w-[50px]">S1</th>
                           <th className="py-1.5 px-1.5 text-center border-r border-black w-[50px]">S2</th>
+                          {!ocultaRes && (<>
                           <th className="py-1.5 px-1.5 text-center border-r border-black w-[50px]">AFC</th>
                           <th className="py-1.5 px-1.5 text-center border-r border-black w-[40px]">EX</th>
                           <th className="py-1.5 px-1.5 text-center border-r border-black w-[40px]">CS</th>
                           <th className="py-1.5 px-1.5 text-center border-r border-black w-[50px] bg-gray-50 font-bold">PF</th>
+                          </>)}
                           <th className="py-1.5 px-1.5 text-center border-r border-black w-[60px]">Faltas</th>
                           {!ocultaRes && <th className="py-1.5 px-1.5 text-center border-r border-black w-[65px] font-bold">Conceito</th>}
                           {!ocultaRes && <th className="py-1.5 px-2 text-right w-[85px] font-bold border-r border-black">Resultado</th>}
@@ -1709,10 +1713,12 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
                               <td className="py-1.5 px-2 border-r border-black font-bold">{sub.name}</td>
                               <td className="py-1.5 px-1.5 text-center border-r border-black font-mono">{score && !oc.includes('s1') ? score.s1.toFixed(1) : (oc.includes('s1') ? '-' : '0.0')}</td>
                               <td className="py-1.5 px-1.5 text-center border-r border-black font-mono">{score && !oc.includes('s2') ? score.s2.toFixed(1) : (oc.includes('s2') ? '-' : '0.0')}</td>
+                              {!ocultaRes && (<>
                               <td className="py-1.5 px-1.5 text-center border-r border-black font-mono">{score?.afc && !oc.includes('afc') ? score.afc.toFixed(1) : (oc.includes('afc') ? '-' : '0.0')}</td>
                               <td className="py-1.5 px-1.5 text-center border-r border-black font-mono">{score?.extra !== null && score?.extra !== undefined && !oc.includes('extra') ? score.extra.toFixed(1) : '-'}</td>
                               <td className="py-1.5 px-1.5 text-center border-r border-black font-mono">{score?.conselho !== null && score?.conselho !== undefined && !oc.includes('conselho') ? score.conselho.toFixed(1) : '-'}</td>
                               <td className="py-1.5 px-1.5 text-center border-r border-black font-black font-mono bg-gray-50">{score && !oc.includes('pf') ? score.pf.toFixed(1) : (oc.includes('pf') ? '-' : '0.0')}</td>
+                              </>)}
                               <td className="py-1.5 px-1.5 text-center border-r border-black font-mono">{absences.total}</td>
                               {!ocultaRes && <td className="py-1.5 px-1.5 text-center border-r border-black font-black">{score && !oc.includes('concept') ? score.concept : (oc.includes('concept') ? '-' : 'D')}</td>}
                               {!ocultaRes && (
@@ -1788,7 +1794,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
                         const clsSubjects = cls.isDependency && cls.dependencySubjectId
                           ? subjects.filter(s => s.id === cls.dependencySubjectId)
                           : subjects.filter(s => s.courseId === cls.courseId && s.module === cls.module);
-                        // Módulo/dependência do período em andamento, antes do Conselho: sem Conceito/Resultado (só pedido pela tela do aluno).
+                        // Módulo/dependência do período em andamento, antes do Conselho: sem AFC, EX, CS, PF, Conceito e Resultado (só pedido pela tela do aluno).
                         const ocultaRes = esconderResultado(cls);
 
                         return (
@@ -1811,10 +1817,12 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
                                 <col /> {/* Disciplina */}
                                 <col style={{ width: '42px' }} /> {/* S1 */}
                                 <col style={{ width: '42px' }} /> {/* S2 */}
+                                {!ocultaRes && (<>
                                 <col style={{ width: '42px' }} /> {/* AFC */}
                                 <col style={{ width: '36px' }} /> {/* EX */}
                                 <col style={{ width: '36px' }} /> {/* CS */}
                                 <col style={{ width: '42px' }} /> {/* PF */}
+                                </>)}
                                 <col style={{ width: '38px' }} /> {/* Faltas */}
                                 {!ocultaRes && <col style={{ width: '45px' }} />} {/* Conceito */}
                                 {!ocultaRes && <col style={{ width: '68px' }} />} {/* Resultado */}
@@ -1824,10 +1832,12 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
                                   <th className="py-1 px-1.5 border-r border-black">Disciplinas</th>
                                   <th className="py-1 px-1 text-center border-r border-black">S1</th>
                                   <th className="py-1 px-1 text-center border-r border-black">S2</th>
+                                  {!ocultaRes && (<>
                                   <th className="py-1 px-1 text-center border-r border-black">AFC</th>
                                   <th className="py-1 px-1 text-center border-r border-black">EX</th>
                                   <th className="py-1 px-1 text-center border-r border-black">CS</th>
                                   <th className="py-1 px-1 text-center border-r border-black font-bold bg-gray-50">PF</th>
+                                  </>)}
                                   <th className="py-1 px-1 text-center border-r border-black">Faltas</th>
                                   {!ocultaRes && <th className="py-1 px-1 text-center border-r border-black font-bold">Conceito</th>}
                                   {!ocultaRes && <th className="py-1 px-1.5 text-right font-bold w-[75px] border-r border-black">Resultado</th>}
@@ -1849,10 +1859,12 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
                                       <td className="py-1 px-1.5 border-r border-black font-bold leading-tight break-words" title={sub.name}>{sub.name}</td>
                                       <td className="py-1 px-1 text-center border-r border-black font-mono">{score && !oc.includes('s1') ? score.s1.toFixed(1) : (oc.includes('s1') ? '-' : '0.0')}</td>
                                       <td className="py-1 px-1 text-center border-r border-black font-mono">{score && !oc.includes('s2') ? score.s2.toFixed(1) : (oc.includes('s2') ? '-' : '0.0')}</td>
+                                      {!ocultaRes && (<>
                                       <td className="py-1 px-1 text-center border-r border-black font-mono">{score?.afc && !oc.includes('afc') ? score.afc.toFixed(1) : (oc.includes('afc') ? '-' : '0.0')}</td>
                                       <td className="py-1 px-1 text-center border-r border-black font-mono">{score?.extra !== null && score?.extra !== undefined && !oc.includes('extra') ? score.extra.toFixed(1) : '-'}</td>
                                       <td className="py-1 px-1 text-center border-r border-black font-mono">{score?.conselho !== null && score?.conselho !== undefined && !oc.includes('conselho') ? score.conselho.toFixed(1) : '-'}</td>
                                       <td className="py-1 px-1 text-center border-r border-black font-black font-mono bg-gray-50">{score && !oc.includes('pf') ? score.pf.toFixed(1) : (oc.includes('pf') ? '-' : '0.0')}</td>
+                                      </>)}
                                       <td className="py-1 px-1 text-center border-r border-black font-mono">{absences.total}</td>
                                       {!ocultaRes && <td className="py-1 px-1 text-center border-r border-black font-black">{score && !oc.includes('concept') ? score.concept : (oc.includes('concept') ? '-' : 'D')}</td>}
                                       {!ocultaRes && (

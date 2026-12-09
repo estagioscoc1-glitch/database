@@ -144,11 +144,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
   const studentClassId = regularComNota ?? regulares[0] ?? classIdsCandidatas[0];
   const targetClass = classes.find(c => c.id === studentClassId) || activePeriodClasses[0];
 
-  // CONCEITO E RESULTADO SÓ DEPOIS DO CONSELHO DE CLASSE (pedido da direção,
-  // 05/11/2026): no módulo em andamento (e nas dependências do período atual)
-  // essas duas colunas ficam escondidas até passar o dia do Conselho no
-  // Calendário Acadêmico. Módulos já finalizados (períodos anteriores) mostram
-  // tudo. As notas (S1, S2, AFC, EX, CS, PF) e as faltas nunca são escondidas.
+  // NOTAS FINAIS, CONCEITO E RESULTADO SÓ DEPOIS DO CONSELHO DE CLASSE (pedido
+  // da direção, 05/11/2026; AFC, EX, CS e PF entraram em 09/12/2026): no módulo
+  // em andamento (e nas dependências do período atual) essas colunas ficam
+  // escondidas até passar o dia do Conselho no Calendário Acadêmico. A PF vai
+  // junto porque PF = S1 + S2 + AFC (com ela à vista dava para descobrir a AFC).
+  // Módulos já finalizados (períodos anteriores) mostram tudo. S1, S2 e as
+  // faltas sempre aparecem.
   // Regra em src/lib/resultadoAposConselho.ts.
   const liberaResultado = (turma: { year: number; semester: number }) =>
     resultadoLiberado(turma, currentPeriod, calendarEvents, simulatedDate);
@@ -415,10 +417,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
                       <th className="py-2.5 px-3 sticky left-0 bg-slate-50 dark:bg-slate-800 border-r border-slate-150 dark:border-slate-800 z-10 w-[180px] min-w-[180px] max-w-[180px]">Disciplinas</th>
                       <th className="py-2.5 px-2 text-center">S1</th>
                       <th className="py-2.5 px-2 text-center">S2</th>
+                      {!ocultaResultadoFicha && (<>
                       <th className="py-2.5 px-2 text-center">AFC</th>
                       <th className="py-2.5 px-2 text-center">EX</th>
                       <th className="py-2.5 px-2 text-center">CS</th>
                       <th className="py-2.5 px-2 text-center font-bold text-blue-700 dark:text-blue-300">PF</th>
+                      </>)}
                       <th className="py-2.5 px-2 text-center">Faltas</th>
                       {!ocultaResultadoFicha && <th className="py-2.5 px-2 text-center">Conceito</th>}
                       {!ocultaResultadoFicha && <th className="py-2.5 px-3 text-right">Resultado</th>}
@@ -433,12 +437,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
                           <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-white sticky left-0 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-850 border-r border-slate-150 dark:border-slate-800 z-10 w-[180px] min-w-[180px] max-w-[180px] truncate">{sub.name}</td>
                           <td className="py-2.5 px-2 text-center font-mono">{score ? score.s1.toFixed(1) : '0.0'}</td>
                           <td className="py-2.5 px-2 text-center font-mono">{score ? score.s2.toFixed(1) : '0.0'}</td>
+                          {!ocultaResultadoFicha && (<>
                           <td className="py-2.5 px-2 text-center font-mono">{score?.afc ? score.afc.toFixed(1) : '0.0'}</td>
                           <td className="py-2.5 px-2 text-center font-mono">{score?.extra ? score.extra : '-'}</td>
                           <td className="py-2.5 px-2 text-center font-mono">{score?.conselho ? score.conselho : '-'}</td>
                           <td className="py-2.5 px-2 text-center font-black text-blue-700 dark:text-blue-300 font-mono bg-blue-50/10 dark:bg-blue-950/5">
                             {score ? score.pf.toFixed(1) : '0.0'}
                           </td>
+                          </>)}
                           <td className="py-2.5 px-2 text-center font-mono text-slate-500 dark:text-slate-400">
                             {absences.total}
                           </td>
@@ -1340,7 +1346,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
                     {studentClasses.map(cls => {
                       const classGrades = studentGrades.filter(g => g.classId === cls.id);
                       const clsSubjects = (cls.isDependency && cls.dependencySubjectId ? subjects.filter(s => s.id === cls.dependencySubjectId) : subjects.filter(s => s.courseId === cls.courseId && s.module === cls.module));
-                      // Módulo/dependência do período atual: Conceito e Resultado só depois do Conselho.
+                      // Módulo/dependência do período atual: AFC, EX, CS, PF, Conceito e Resultado só depois do Conselho.
                       const ocultaRes = !liberaResultado(cls);
 
                       return (
@@ -1365,10 +1371,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
                                   <th className="py-3 px-4">Disciplina</th>
                                   <th className="py-3 px-2 text-center w-12">S1</th>
                                   <th className="py-3 px-2 text-center w-12">S2</th>
+                                  {!ocultaRes && (<>
                                   <th className="py-3 px-2 text-center w-12">AFC</th>
                                   <th className="py-3 px-2 text-center w-12">EX</th>
                                   <th className="py-3 px-2 text-center w-12">CS</th>
                                   <th className="py-3 px-2 text-center w-14 font-black">PF</th>
+                                  </>)}
                                   <th className="py-3 px-3 text-center w-16">Faltas</th>
                                   {!ocultaRes && <th className="py-3 px-3 text-center w-20">Conceito</th>}
                                   {!ocultaRes && <th className="py-3 px-4 text-right w-24">Resultado</th>}
@@ -1390,6 +1398,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
                                       <td className="py-3 px-2 text-center font-mono">
                                         {score ? score.s2.toFixed(1) : '0.0'}
                                       </td>
+                                      {!ocultaRes && (<>
                                       <td className="py-3 px-2 text-center font-mono">
                                         {score?.afc ? score.afc.toFixed(1) : '0.0'}
                                       </td>
@@ -1402,6 +1411,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
                                       <td className="py-3 px-2 text-center font-black font-mono bg-blue-50/20 text-blue-700 dark:text-blue-400">
                                         {score ? score.pf.toFixed(1) : '0.0'}
                                       </td>
+                                      </>)}
                                       <td className="py-3 px-3 text-center font-mono font-bold text-red-600">
                                         {absences.total}
                                       </td>

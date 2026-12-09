@@ -1,9 +1,11 @@
-// CONCEITO E RESULTADO DO ALUNO SÓ APARECEM DEPOIS DO CONSELHO DE CLASSE.
+// NOTAS FINAIS, CONCEITO E RESULTADO DO ALUNO SÓ APARECEM DEPOIS DO CONSELHO.
 //
 // Pedido da direção (05/11/2026): na tela do aluno, no módulo em que ele está
 // estudando AGORA (e nas dependências do período atual), as colunas "Conceito"
-// e "Resultado" ficam escondidas até depois do Conselho de Classe. As notas
-// (S1, S2, AFC, EX, CS, PF) e as faltas continuam aparecendo normalmente.
+// e "Resultado" ficam escondidas até depois do Conselho de Classe.
+// 09/12/2026: AFC, EX, CS e PF também ficam escondidas até lá (a PF junto,
+// porque PF = S1 + S2 + AFC e com ela à vista dava para descobrir a AFC).
+// S1, S2 e as faltas continuam aparecendo normalmente.
 // Os módulos que o aluno JÁ FINALIZOU (períodos anteriores ao atual) continuam
 // mostrando tudo, porque o resultado deles já é definitivo.
 //
@@ -83,8 +85,8 @@ export function dataBR(iso: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : '';
 }
 
-/** Texto do aviso que substitui as colunas (só cita a data quando ela é a do semestre atual). */
+/** Texto do aviso que substitui as colunas escondidas (só cita a data quando ela é a do semestre atual). */
 export function avisoResultadoConselho(eventos: EventoCalendario[] | undefined | null, periodoAtual: string): string {
   const d = dataBR(dataDoConselho(eventos, periodoAtual));
-  return `Conceito e Resultado serão divulgados após o Conselho de Classe${d ? ` (${d})` : ''}.`;
+  return `AFC, EX, CS, PF, Conceito e Resultado serão divulgados após o Conselho de Classe${d ? ` (${d})` : ''}.`;
 }
