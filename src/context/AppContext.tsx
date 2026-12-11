@@ -1094,6 +1094,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let cancelarInscricao: (() => void) | undefined;
     let desmontado = false;
 
+    // ECONOMIA DE TRÁFEGO (11/12/2026) — cada carga completa baixa TODAS as
+    // tabelas. Ela rodava de novo, inteira, a cada volta para a aba (o
+    // supabase-js avisa "SIGNED_IN" toda vez que a aba fica visível), a cada
+    // renovação de acesso (de hora em hora) e a cada nota/falta salva por
+    // qualquer pessoa — várias ao mesmo tempo. Foi isso que levou a cota
+    // gratuita do Supabase ao limite. Agora:
+    //  - mesma pessoa com os dados já carregados: volta de aba e renovação de
+    //    acesso não recarregam nada (se a última carga falhou, recarregam);
+    //  - mudanças de outras pessoas: esperam 2 s para juntar as que chegam em
+    //    sequência (salvar uma coluna inteira de notas) e viram UMA carga;
+    //  - nunca duas cargas ao mesmo tempo: o pedido que chega durante uma
+    //    carga vira uma única carga a mais, logo depois.
+    let uidCarregado: string | null = null;   // dono dos dados na tela (última carga sem falha)
+    let uidEmCarga: string | null = null;     // dono da carga em andamento
+    let sincronizando = false;
+    let repetirDepois = false;
+    let esperaMudancas: ReturnType<typeof setTimeout> | undefined;
+
     // Sistema novo começa vazio: lista vazia é um estado válido, não um defeito.
     const protegerEstadoMinimo = () => {
       setUsers(prev => Array.isArray(prev) ? prev : []);
@@ -1143,7 +1161,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setHasReceivedInitialCloudSync(true);
     };
 
-    const sincronizar = async () => {
+    const sincronizarAgora = async () => {
       if (!bancoDisponivel) {
         protegerEstadoMinimo();
         setCloudBackupStatus('offline');
@@ -1186,6 +1204,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (safeLocalStorage.getItem('oc_current_user')) {
             addSecurityLog('SESSAO_INVALIDA', 'Sessão expirada ou ausente. Acesso local encerrado.', 'high');
           }
+          uidCarregado = null;
           setCurrentUser(null);
           safeLocalStorage.removeItem('oc_current_user');
           setBloqueioAlunos(null);          // sem sessão: tela de login, não o aviso
@@ -1196,6 +1215,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setIsLoading(false);
           return;
         }
+
+        const uidDaSessao: string | null = sessao.user?.id ?? null;
+        uidEmCarga = uidDaSessao;
+        let cargaFalhou = false;
 
         // Precisa saber o papel ANTES de decidir gravar qualquer coisa.
         const perfilInicial = await carregarPerfil();
@@ -1211,6 +1234,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (perfilInicial && ehPapelDeAluno(perfilInicial.papel) && alunoBloqueadoAgora()) {
           aplicarBloqueioAlunos();
           setCloudBackupStatus('idle');
+          uidCarregado = uidDaSessao;
           return;
         }
         setBloqueioAlunos(null);
@@ -1241,6 +1265,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (resultado && 'isOffline' in resultado) {
           // Sem sessão ainda (tela de login) ou servidor fora do ar.
           setCloudBackupStatus('offline');
+          // Para professor e aluno a leitura do retrato é negada de propósito;
+          // só para a gestão isto é falha de verdade.
+          if (perfilInicial?.papel === 'ADMIN' || perfilInicial?.papel === 'SECRETARIA') cargaFalhou = true;
         } else if (resultado === null && (perfilInicial?.papel === 'ADMIN' || perfilInicial?.papel === 'SECRETARIA')) {
           // Banco novo, ainda sem dados: grava o estado inicial.
           //
@@ -1287,6 +1314,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           estrutura = await carregarEstrutura();
         } catch (err: any) {
           console.warn('[Portal] Falha ao carregar cursos/turmas/disciplinas:', err?.message || err);
+          cargaFalhou = true;   // a próxima volta à aba recarrega
         }
 
         if (estrutura && !desmontado) {
@@ -1399,6 +1427,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
           } catch (err: any) {
             console.warn('[Portal] Falha ao carregar notas:', err?.message || err);
+            cargaFalhou = true;   // a próxima volta à aba recarrega
           }
 
           try {
@@ -1442,6 +1471,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
           } catch (err: any) {
             console.warn('[Portal] Falha ao carregar faltas:', err?.message || err);
+            cargaFalhou = true;   // a próxima volta à aba recarrega
           }
 
           try {
@@ -1612,6 +1642,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
           } catch (err: any) {
             console.warn('[Portal] Falha ao carregar aulas:', err?.message || err);
+            cargaFalhou = true;   // a próxima volta à aba recarrega
           }
 
           try {
@@ -1680,6 +1711,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             console.warn('[Portal] Sessão do servidor ausente ou expirada. Encerrando a sessão local.');
             addSecurityLog('SESSAO_INVALIDA', 'Sessão local sem correspondência no servidor. Acesso encerrado.', 'high');
           }
+          uidCarregado = null;
           setCurrentUser(null);
           safeLocalStorage.removeItem('oc_current_user');
           setIsLoading(false);
@@ -1831,7 +1863,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             enviarTudoQueJaExiste();
           }
         }
+
+        // Carga completa terminada: até a pessoa mudar, volta de aba e
+        // renovação de acesso não precisam baixar tudo de novo.
+        if (!cargaFalhou && !desmontado) uidCarregado = uidDaSessao;
       } catch (err: any) {
+        uidCarregado = null;
         if (desmontado) return;
         if (isPermissionError(err)) {
           console.warn('[Nuvem] Acesso negado pelas regras do banco (sessão ausente ou sem permissão).');
@@ -1845,6 +1882,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           addSecurityLog('SINC_NUVEM_FALHA', 'Falha ao sincronizar com o banco em nuvem.', 'medium');
         }
       } finally {
+        uidEmCarga = null;
         if (!desmontado) {
           protegerEstadoMinimo();
           setTimeout(() => { if (!desmontado) setIsLoading(false); }, 400);
@@ -1852,21 +1890,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     };
 
+    // Uma carga por vez. O pedido que chega no meio de uma carga não é
+    // perdido: vira UMA carga a mais, assim que a atual terminar.
+    const sincronizar = async () => {
+      if (sincronizando) { repetirDepois = true; return; }
+      sincronizando = true;
+      try {
+        do {
+          repetirDepois = false;
+          await sincronizarAgora();
+        } while (repetirDepois && !desmontado);
+      } finally {
+        sincronizando = false;
+      }
+    };
+
     sincronizar();
 
     // Refaz a carga quando outro usuário alterar notas/frequência/alunos.
-    cancelarInscricao = assinarMudancas(() => { if (!desmontado) sincronizar(); });
+    // Espera 2 s sem novidade antes: salvar uma coluna de notas gera um aviso
+    // por aluno, e todos viram uma carga só.
+    cancelarInscricao = assinarMudancas(() => {
+      if (desmontado) return;
+      if (esperaMudancas) clearTimeout(esperaMudancas);
+      esperaMudancas = setTimeout(() => {
+        esperaMudancas = undefined;
+        if (!desmontado) sincronizar();
+      }, 2000);
+    });
 
     // Refaz a carga ao entrar ou sair (o que a pessoa pode ver muda com o papel).
-    const { data: assinaturaAuth } = supabase.auth.onAuthStateChange((evento) => {
+    //
+    // O supabase-js avisa "SIGNED_IN" toda vez que a aba volta a ficar
+    // visível, e "TOKEN_REFRESHED" a cada renovação de acesso. Se é a mesma
+    // pessoa cujos dados já estão na tela (ou já estão sendo carregados),
+    // não há nada novo para baixar.
+    const { data: assinaturaAuth } = supabase.auth.onAuthStateChange((evento, sessao) => {
       if (desmontado) return;
-      if (evento === 'SIGNED_IN' || evento === 'SIGNED_OUT' || evento === 'TOKEN_REFRESHED') {
+      if (evento === 'SIGNED_OUT') {
+        uidCarregado = null;
+        sincronizar();
+        return;
+      }
+      if (evento === 'SIGNED_IN' || evento === 'TOKEN_REFRESHED') {
+        const uid = sessao?.user?.id ?? null;
+        if (uid && (uid === uidCarregado || (sincronizando && uid === uidEmCarga))) return;
         sincronizar();
       }
     });
 
     return () => {
       desmontado = true;
+      if (esperaMudancas) clearTimeout(esperaMudancas);
       try { cancelarInscricao?.(); } catch (e) { console.warn('Falha ao cancelar inscrição de mudanças:', e); }
       try { assinaturaAuth?.subscription?.unsubscribe(); } catch (e) { console.warn('Falha ao cancelar inscrição de autenticação:', e); }
     };
