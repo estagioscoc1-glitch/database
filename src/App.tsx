@@ -7,6 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { UserRole } from './types';
 import { LoginScreen } from './components/LoginScreen';
+import { PortalBloqueadoAlunos } from './components/PortalBloqueadoAlunos';
 import { FirstLoginPasswordChange } from './components/FirstLoginPasswordChange';
 const AdminDashboard = React.lazy(() => import('./components/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 const TeacherDashboard = React.lazy(() => import('./components/TeacherDashboard').then(m => ({ default: m.TeacherDashboard })));
@@ -36,7 +37,7 @@ import { motivoDaUltimaFalha } from './lib/nuvem';
 import HelperBot from './components/HelperBot';
 
 function MainAppLayout() {
-  const { currentUser, logout, notifications, isLoading, cloudBackupStatus, precisaTrocarSenha, aviso, fecharAviso, usuarioAdminOriginal, voltarParaAdmin } = useApp();
+  const { currentUser, logout, notifications, isLoading, cloudBackupStatus, precisaTrocarSenha, aviso, fecharAviso, usuarioAdminOriginal, voltarParaAdmin, bloqueioAlunos } = useApp();
 
   // Messaging center state
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
@@ -150,6 +151,11 @@ function MainAppLayout() {
         </div>
       </div>
     );
+  }
+
+  // Aluno no período de fechamento de notas: só o aviso (src/lib/bloqueioAlunos.ts).
+  if (bloqueioAlunos) {
+    return <PortalBloqueadoAlunos mensagem={bloqueioAlunos} onSair={handleLogout} />;
   }
 
   if (!currentUser) {

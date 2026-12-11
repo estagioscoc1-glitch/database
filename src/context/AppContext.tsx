@@ -56,6 +56,7 @@ import {
   restaurarDoServidor, iniciarEspelho, pararEspelho, enviarAgora as enviarEspelhoAgora,
   enviarTudoQueJaExiste,
 } from '../lib/espelhoLocal';
+import { alunoBloqueadoAgora, ehPapelDeAluno, mensagemBloqueioAlunos } from '../lib/bloqueioAlunos';
 import { getDefaultStaffPermissions } from '../utils/permissionUtils';
 
 function safeJsonParse<T>(savedValue: string | null, fallback: T): T {
@@ -112,6 +113,8 @@ export interface DataRepairSummary {
 
 interface AppContextType {
   isLoading: boolean;
+  /** Texto do aviso quando o aluno logado está no período de bloqueio (src/lib/bloqueioAlunos.ts). */
+  bloqueioAlunos: string | null;
   currentUser: User | null;
   users: User[];
   courses: Course[];
@@ -816,6 +819,52 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [participantesDeEventos, setParticipantesDeEventos] = useState<any[]>([]);
   const acessoAtualIdRef = React.useRef<string | null>(null);
 
+  // BLOQUEIO DE FECHAMENTO DE NOTAS (ver src/lib/bloqueioAlunos.ts).
+  //
+  // `bloqueioAlunos` = texto do aviso quando quem está logado é aluno e o
+  // bloqueio está valendo; null no resto do tempo. Com ele preenchido, a tela
+  // mostra só o aviso (App.tsx) e `currentUser` fica vazio — assim nenhum
+  // painel monta e nenhum efeito de aluno (batimento de presença, cartões de
+  // estágio, espelho) fica rodando.
+  //
+  // `papelRealRef` guarda o papel de QUEM ENTROU (vindo do banco), não o de
+  // quem está na tela: no "Ver como" o admin vê a tela de um aluno, e não pode
+  // ser bloqueado por isso.
+  const [bloqueioAlunos, setBloqueioAlunos] = useState<string | null>(null);
+  const bloqueioAtivoRef = React.useRef(false);
+  const papelRealRef = React.useRef<string | null>(null);
+
+  const aplicarBloqueioAlunos = () => {
+    if (!bloqueioAtivoRef.current) {
+      bloqueioAtivoRef.current = true;
+      // Aluno que estava com o portal aberto: grava o que estiver pendente
+      // dele, desliga o espelho e fecha o registro de acesso.
+      try { enviarEspelhoAgora(); pararEspelho(); } catch { /* não impede o bloqueio */ }
+      if (acessoAtualIdRef.current) {
+        registrarSaida(acessoAtualIdRef.current).catch(() => { /* só monitoramento */ });
+        acessoAtualIdRef.current = null;
+      }
+    }
+    setCurrentUser(null);
+    setBloqueioAlunos(mensagemBloqueioAlunos());
+  };
+
+  // Quem já estava dentro quando o bloqueio começa (sexta, 20h) cai no aviso
+  // em até 30 s, ou assim que voltar para a aba.
+  useEffect(() => {
+    const conferir = () => {
+      if (bloqueioAtivoRef.current) return;
+      if (ehPapelDeAluno(papelRealRef.current) && alunoBloqueadoAgora()) aplicarBloqueioAlunos();
+    };
+    const relogio = setInterval(conferir, 30000);
+    const aoVoltar = () => { if (document.visibilityState === 'visible') conferir(); };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => {
+      clearInterval(relogio);
+      document.removeEventListener('visibilitychange', aoVoltar);
+    };
+  }, []);
+
   const [users, setUsers] = useState<User[]>(() => {
     // O administrador de verdade vem do Supabase Auth ao entrar. Não se cria
     // mais um admin fictício aqui: ele aparecia na lista de usuários como se
@@ -1139,6 +1188,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
           setCurrentUser(null);
           safeLocalStorage.removeItem('oc_current_user');
+          setBloqueioAlunos(null);          // sem sessão: tela de login, não o aviso
+          bloqueioAtivoRef.current = false;
+          papelRealRef.current = null;
           protegerEstadoMinimo();
           setCloudBackupStatus('offline');
           setIsLoading(false);
@@ -1147,6 +1199,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         // Precisa saber o papel ANTES de decidir gravar qualquer coisa.
         const perfilInicial = await carregarPerfil();
+
+        // BLOQUEIO DE FECHAMENTO DE NOTAS (ver src/lib/bloqueioAlunos.ts).
+        //
+        // Aluno, dentro do período: mostra o aviso e para AQUI — nada mais é
+        // pedido ao banco. Esta rotina roda de novo a cada renovação de acesso
+        // e a cada mudança feita por outra pessoa; com o bloqueio valendo, cada
+        // rodada custa só a leitura do perfil acima.
+        if (desmontado) return;
+        papelRealRef.current = perfilInicial?.papel ?? null;
+        if (perfilInicial && ehPapelDeAluno(perfilInicial.papel) && alunoBloqueadoAgora()) {
+          aplicarBloqueioAlunos();
+          setCloudBackupStatus('idle');
+          return;
+        }
+        setBloqueioAlunos(null);
+        bloqueioAtivoRef.current = false;
 
         // A LISTA DE PESSOAS NÃO PODE SOBREVIVER À TROCA DE USUÁRIO.
         //
@@ -3227,6 +3295,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         [sanitizedUsername]: { count: 0, lockoutUntil: null }
       }));
 
+      // BLOQUEIO DE FECHAMENTO DE NOTAS (ver src/lib/bloqueioAlunos.ts).
+      // O aluno entra, mas vê só o aviso: não restaura dados, não liga o
+      // espelho, não registra acesso. A sessão fica — na volta, a página se
+      // recarrega e ele entra sem digitar a senha de novo.
+      papelRealRef.current =
+        resultado.usuario.role === UserRole.ADMIN ? 'ADMIN' :
+        resultado.usuario.role === UserRole.STAFF ? 'SECRETARIA' :
+        resultado.usuario.role === UserRole.TEACHER ? 'PROFESSOR' : 'ALUNO';
+      if (resultado.usuario.role === UserRole.STUDENT && alunoBloqueadoAgora()) {
+        aplicarBloqueioAlunos();
+        return true;
+      }
+
       // Traz do servidor os dados de CRM, estágios, minicursos, requerimentos e
       // financeiro ANTES de abrir as telas — elas leem o armazenamento local no
       // momento em que montam. Se restaurássemos depois, abririam vazias.
@@ -3312,6 +3393,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // atualizada antes de a gravação abaixo terminar, o carregamento seguinte
     // apaga a sessão em vez de entrar sozinho (ver `marcarSaida`).
     marcarSaida();
+
+    // Saindo do aviso de bloqueio: volta para a tela de login (outra pessoa,
+    // por exemplo um professor no mesmo computador, pode entrar).
+    setBloqueioAlunos(null);
+    bloqueioAtivoRef.current = false;
+    papelRealRef.current = null;
 
     // GRAVA NOTA/FALTA/AULA PENDENTE ANTES DE ENCERRAR A SESSÃO.
     //
@@ -7091,6 +7178,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider value={{
       isLoading,
+      bloqueioAlunos,
       currentUser, users, courses, classes, subjects, grades, attendance, 
       conceptRanges, calendarEvents, messages, notifications,
       activeClassId, activeSubjectId,
