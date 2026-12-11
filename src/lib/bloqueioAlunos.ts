@@ -25,8 +25,8 @@
  * ser apagado depois, sem pressa.
  */
 export const BLOQUEIO_ALUNOS = {
-  inicio: '2026-12-11T12:00:00-03:00', // sexta-feira, 11/12, 12h (meio-dia)
-  volta: '2026-12-16T00:00:00-03:00',  // quarta-feira, 16/12 (fim da terça)
+  inicio: '2026-12-11T07:00:00-03:00', // sexta-feira, 11/12 — antecipado: vale desde a publicação (~7h30)
+  volta: '2026-12-17T00:00:00-03:00',  // quinta-feira, 17/12 (fim da quarta)
 };
 
 const INICIO_MS = Date.parse(BLOQUEIO_ALUNOS.inicio);
