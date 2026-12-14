@@ -19,6 +19,12 @@ export default defineConfig(() => {
     build: {
       chunkSizeWarningLimit: 2500,
 
+      // Windows 7 para no Chrome 109, que não conhece as cores oklch() do Tailwind 4
+      // (só existem do Chrome 111 em diante) e deixava o portal todo branco. O Lightning
+      // CSS grava também a versão comum de cada cor. Nos navegadores novos nada muda.
+      cssMinify: 'lightningcss' as const,
+      cssTarget: ['chrome99', 'edge99', 'firefox97', 'safari15.4'],
+
       // ARQUIVOS MENORES, DE PROPÓSITO.
       //
       // O painel administrativo estava saindo num único arquivo de 1,9 MB.
