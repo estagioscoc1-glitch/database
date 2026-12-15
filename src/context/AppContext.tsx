@@ -5557,10 +5557,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       let mudou = false;
       const novo = prev.map(g => {
         if (g.classId !== session.classId || g.subjectId !== session.subjectId) return g;
+        // O QUINTO CAMINHO QUE APAGAVA O DISPENSADO (E O DESISTENTE).
+        //
+        // `getStudentResult` não conhece DISPENSADO nem DESISTENTE. Sem esta
+        // saída, bastava o professor salvar UMA presença para a marca de todos
+        // os dispensados e desistentes daquela disciplina virar APTO, NÃO APTO
+        // ou REP. FALTAS. Entre 14/11 e 14/12/2026, 20 marcas sumiram assim.
+        if (g.result === 'DISPENSADO' || g.result === 'DESISTENTE') return g;
         const { frequency } = getStudentAbsencesInternal(
           g.studentId, g.subjectId, g.classId, chamadasAtualizadas, subjects
         );
         const resultado = getStudentResult(g, frequency);
+        // Mesma regra do abono pelo total: "F. NOTA" importada não vira "NÃO APTO" sozinha.
+        if (g.isHistoricalImport && g.result === 'F. NOTA' && resultado === 'NÃO APTO') return g;
         if (resultado === g.result) return g;
         mudou = true;
         return { ...g, result: resultado };
