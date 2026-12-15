@@ -452,7 +452,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
                           {!ocultaResultadoFicha && (
                           <td className="py-2.5 px-3 text-right">
                             <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black tracking-wide ${
-                              score?.result?.includes('APTO')
+                              score?.result === 'APTO'
                                 ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400'
                                 : (score?.result === 'F. NOTA' || score?.result === 'REP. FALTAS' || score?.result === 'NÃO APTO')
                                   ? 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400'

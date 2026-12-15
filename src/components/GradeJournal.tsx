@@ -845,7 +845,7 @@ export const GradeJournal: React.FC = () => {
                               ? 'bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border-purple-300 dark:border-purple-800 font-bold'
                               : grade.result === 'DESISTENTE'
                                 ? 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 font-bold'
-                                : grade.result?.includes('APTO') 
+                                : grade.result === 'APTO' 
                                   ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800' 
                                   : (grade.result === 'F. NOTA' || grade.result === 'REP. FALTAS' || grade.result === 'NÃO APTO')
                                     ? 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800'
@@ -868,7 +868,7 @@ export const GradeJournal: React.FC = () => {
                             ? 'bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300'
                             : grade.result === 'DESISTENTE'
                               ? 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 font-bold'
-                              : grade.result?.includes('APTO') 
+                              : grade.result === 'APTO' 
                                 ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400' 
                                 : (grade.result === 'F. NOTA' || grade.result === 'REP. FALTAS' || grade.result === 'NÃO APTO')
                                   ? 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400'
