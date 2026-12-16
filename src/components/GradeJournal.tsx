@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Save, AlertCircle, Printer, Lock, Unlock, HelpCircle, ArrowRight } from 'lucide-react';
 import { PrintModal } from './PrintModal';
+import { aguardaSegundaChamada, SEGUNDA_CHAMADA_AFC } from '../lib/segundaChamadaAfc';
 import { motion } from 'motion/react';
 
 export const GradeJournal: React.FC = () => {
@@ -590,6 +591,7 @@ export const GradeJournal: React.FC = () => {
                     {/* Student Name */}
                     {(() => {
                       const isStudentInactive = grade.result === 'DISPENSADO' || grade.result === 'DESISTENTE';
+                      const segundaChamada = aguardaSegundaChamada(grade, grades);
                       const isStudentBlockedForTeacher = currentUser?.role !== 'ADMIN' && isStudentInactive;
 
                       return (
@@ -814,7 +816,7 @@ export const GradeJournal: React.FC = () => {
 
                     {/* Concept */}
                     <td className="py-2.5 px-1 text-center font-black">
-                      {grade.concept}
+                      {segundaChamada ? '-' : grade.concept}
                     </td>
 
                     {/* Result */}
@@ -847,13 +849,13 @@ export const GradeJournal: React.FC = () => {
                                 ? 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 font-bold'
                                 : grade.result === 'APTO' 
                                   ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800' 
-                                  : (grade.result === 'F. NOTA' || grade.result === 'REP. FALTAS' || grade.result === 'NÃO APTO')
+                                  : !segundaChamada && (grade.result === 'F. NOTA' || grade.result === 'REP. FALTAS' || grade.result === 'NÃO APTO')
                                     ? 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800'
                                     : 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800'
                           }`}
                         >
                           <option value="AUTO" className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200">
-                            {grade.result === 'DISPENSADO' || grade.result === 'DESISTENTE' ? 'CALCULADO (AUTO)' : (grade.result === 'F. NOTA' ? 'REP. FALTAS' : grade.result)}
+                            {grade.result === 'DISPENSADO' || grade.result === 'DESISTENTE' ? 'CALCULADO (AUTO)' : segundaChamada ? SEGUNDA_CHAMADA_AFC : (grade.result === 'F. NOTA' ? 'REP. FALTAS' : grade.result)}
                           </option>
                           <option value="DISPENSADO" className="bg-purple-50 dark:bg-purple-900 text-purple-900 dark:text-purple-100 font-bold">
                             DISPENSADO
@@ -870,11 +872,11 @@ export const GradeJournal: React.FC = () => {
                               ? 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 font-bold'
                               : grade.result === 'APTO' 
                                 ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400' 
-                                : (grade.result === 'F. NOTA' || grade.result === 'REP. FALTAS' || grade.result === 'NÃO APTO')
+                                : !segundaChamada && (grade.result === 'F. NOTA' || grade.result === 'REP. FALTAS' || grade.result === 'NÃO APTO')
                                   ? 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400'
                                   : 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400'
                         }`}>
-                          {grade.result === 'F. NOTA' ? 'REP. FALTAS' : grade.result}
+                          {segundaChamada ? SEGUNDA_CHAMADA_AFC : grade.result === 'F. NOTA' ? 'REP. FALTAS' : grade.result}
                         </span>
                       )}
 

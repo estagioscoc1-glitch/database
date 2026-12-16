@@ -10,9 +10,15 @@ import { Printer, X, Download, ShieldCheck, FileText, Minus, Maximize2, Minimize
 import { motion } from 'motion/react';
 import { safeLocalStorage } from '../lib/safeStorage';
 import { resultadoLiberado, avisoResultadoConselho } from '../lib/resultadoAposConselho';
+import { aguardaSegundaChamada, SEGUNDA_CHAMADA_AFC } from '../lib/segundaChamadaAfc';
 import { LOGO_COLEGIO_OSWALDO_CRUZ, LOGO_COLEGIO_OSWALDO_CRUZ_SIMPLES, ASSINATURA_SECRETARIO, ASSINATURA_JEFFERSON } from '../lib/imageAssets';
 import { carregarModelo, preencherDeclaracao, cursoParaDocumento } from '../lib/supabaseDeclaracoes';
 import type { ModeloDeclaracao, TipoDeclaracao } from '../lib/declaracaoTextos';
+
+/** Texto da segunda chamada nos impressos: em duas linhas e com letra menor, para caber na coluna "Resultado" sem aumentar a linha. */
+const SegundaChamada = () => (
+  <span className="inline-block align-middle text-amber-700 text-[6.5px] leading-[7px] tracking-tight whitespace-nowrap">{SEGUNDA_CHAMADA_AFC.replace(' AFC', '')}<br />AFC</span>
+);
 
 interface PrintModalProps {
   documentType: 'boletim' | 'diario_notas' | 'diario_freq' | 'mapa_notas' | 'boletim_sala' | 'decl_escolaridade' | 'decl_ctransp' | 'decl_vacina' | 'historico_completo';
@@ -1123,7 +1129,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
                           <td className="py-0.5 text-center border-r border-black font-mono">{grade && grade.conselho !== null ? grade.conselho.toFixed(1) : '-'}</td>
                           <td className="py-0.5 text-center border-r border-black font-mono">{grade && grade.afc !== null ? grade.afc.toFixed(1) : '-'}</td>
                           <td className="py-0.5 text-center border-r border-black font-black font-mono bg-blue-50/40 text-blue-955">{grade ? grade.pf.toFixed(1) : '-'}</td>
-                          <td className="py-0.5 text-center border-r border-black font-black text-[9px]">{grade ? grade.concept : '-'}</td>
+                          <td className="py-0.5 text-center border-r border-black font-black text-[9px]">{grade && !aguardaSegundaChamada(grade, grades) ? grade.concept : '-'}</td>
                           <td className={`py-0.5 px-2 text-right border-r border-black font-black ${grade?.result === 'APTO' ? 'text-emerald-700' : grade?.result === 'DISPENSADO' ? 'text-purple-700' : grade?.result === 'DESISTENTE' ? 'text-slate-600' : 'text-red-600'}`}>
                             {/* "F. NOTA" É IMPRESSO COMO "NÃO APTO", NÃO COMO "REP. FALTAS".
                                 O documento traduzia toda situação de nota faltando para
@@ -1132,7 +1138,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
                                 papel que a escola entrega ao aluno. Reprovação por falta é
                                 calculada pela frequência e continua aparecendo quando é o
                                 caso; o que muda é parar de chamar nota faltando de falta. */}
-                            {grade ? (grade.result === 'F. NOTA' ? 'NÃO APTO' : grade.result) : 'Pendente'}
+                            {aguardaSegundaChamada(grade, grades) ? <SegundaChamada /> : grade ? (grade.result === 'F. NOTA' ? 'NÃO APTO' : grade.result) : 'Pendente'}
                           </td>
                         </tr>
                       );
@@ -1342,9 +1348,9 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
                       <td className="py-1.5 px-1.5 text-center border-r border-black font-mono">{score?.conselho !== null && score?.conselho !== undefined ? score.conselho.toFixed(1) : '-'}</td>
                       <td className="py-1.5 px-1.5 text-center border-r border-black font-black font-mono bg-gray-50">{score ? score.pf.toFixed(1) : '0.0'}</td>
                       <td className="py-1.5 px-1.5 text-center border-r border-black font-mono">{absences.total}</td>
-                      <td className="py-1.5 px-1.5 text-center border-r border-black font-black">{score ? score.concept : 'D'}</td>
+                      <td className="py-1.5 px-1.5 text-center border-r border-black font-black">{aguardaSegundaChamada(score, grades) ? '-' : score ? score.concept : 'D'}</td>
                       <td className={`py-1.5 px-2 text-right border-r border-black font-black text-[9px] ${score?.result === 'APTO' ? 'text-emerald-700' : score?.result === 'DISPENSADO' ? 'text-purple-700' : score?.result === 'DESISTENTE' ? 'text-slate-600' : 'text-red-600'}`}>
-                        {score ? (score.result === 'F. NOTA' ? 'NÃO APTO' : score.result) : 'Pendente'}
+                        {aguardaSegundaChamada(score, grades) ? <SegundaChamada /> : score ? (score.result === 'F. NOTA' ? 'NÃO APTO' : score.result) : 'Pendente'}
                       </td>
                     </tr>
                   );
@@ -1720,12 +1726,12 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
                               <td className="py-1.5 px-1.5 text-center border-r border-black font-black font-mono bg-gray-50">{score && !oc.includes('pf') ? score.pf.toFixed(1) : (oc.includes('pf') ? '-' : '0.0')}</td>
                               </>)}
                               <td className="py-1.5 px-1.5 text-center border-r border-black font-mono">{absences.total}</td>
-                              {!ocultaRes && <td className="py-1.5 px-1.5 text-center border-r border-black font-black">{score && !oc.includes('concept') ? score.concept : (oc.includes('concept') ? '-' : 'D')}</td>}
+                              {!ocultaRes && <td className="py-1.5 px-1.5 text-center border-r border-black font-black">{aguardaSegundaChamada(score, grades) ? '-' : score && !oc.includes('concept') ? score.concept : (oc.includes('concept') ? '-' : 'D')}</td>}
                               {!ocultaRes && (
                               <td className={`py-1.5 px-2 text-right border-r border-black font-black text-[9px] ${
                                 score?.result === 'APTO' ? 'text-emerald-700' : score?.result === 'DISPENSADO' ? 'text-purple-700' : score?.result === 'DESISTENTE' ? 'text-slate-600' : 'text-red-600'
                               }`}>
-                                {score ? (score.result === 'F. NOTA' ? 'NÃO APTO' : score.result) : 'Pendente'}
+                                {aguardaSegundaChamada(score, grades) ? <SegundaChamada /> : score ? (score.result === 'F. NOTA' ? 'NÃO APTO' : score.result) : 'Pendente'}
                               </td>
                               )}
                             </tr>
@@ -1866,12 +1872,12 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
                                       <td className="py-1 px-1 text-center border-r border-black font-black font-mono bg-gray-50">{score && !oc.includes('pf') ? score.pf.toFixed(1) : (oc.includes('pf') ? '-' : '0.0')}</td>
                                       </>)}
                                       <td className="py-1 px-1 text-center border-r border-black font-mono">{absences.total}</td>
-                                      {!ocultaRes && <td className="py-1 px-1 text-center border-r border-black font-black">{score && !oc.includes('concept') ? score.concept : (oc.includes('concept') ? '-' : 'D')}</td>}
+                                      {!ocultaRes && <td className="py-1 px-1 text-center border-r border-black font-black">{aguardaSegundaChamada(score, grades) ? '-' : score && !oc.includes('concept') ? score.concept : (oc.includes('concept') ? '-' : 'D')}</td>}
                                       {!ocultaRes && (
                                       <td className={`py-1 px-1.5 text-right border-r border-black font-black text-[8.5px] ${
                                         score?.result === 'APTO' ? 'text-emerald-700' : 'text-red-600'
                                       }`}>
-                                        {score ? (score.result === 'F. NOTA' ? 'NÃO APTO' : score.result) : 'Pendente'}
+                                        {aguardaSegundaChamada(score, grades) ? <SegundaChamada /> : score ? (score.result === 'F. NOTA' ? 'NÃO APTO' : score.result) : 'Pendente'}
                                       </td>
                                       )}
                                     </tr>
@@ -2176,11 +2182,11 @@ export const PrintModal: React.FC<PrintModalProps> = ({ documentType, studentId,
                                 <td className="py-1 text-center border-r border-black font-mono">{grade && grade.conselho !== null ? grade.conselho.toFixed(1) : '-'}</td>
                                 <td className="py-1 text-center border-r border-black font-mono">{grade && grade.afc !== null ? grade.afc.toFixed(1) : '-'}</td>
                                 <td className="py-1 text-center border-r border-black font-black font-mono bg-blue-50/40 text-blue-955">{grade ? grade.pf.toFixed(1) : '-'}</td>
-                                <td className="py-1 text-center border-r border-black font-black text-[9px]">{grade ? grade.concept : '-'}</td>
+                                <td className="py-1 text-center border-r border-black font-black text-[9px]">{grade && !aguardaSegundaChamada(grade, grades) ? grade.concept : '-'}</td>
                                 <td className={`py-1 px-2 text-right border-r border-black font-black ${
                                   grade?.result === 'APTO' ? 'text-emerald-700' : 'text-red-600'
                                 }`}>
-                                  {grade ? (grade.result === 'F. NOTA' ? 'NÃO APTO' : grade.result) : 'Pendente'}
+                                  {aguardaSegundaChamada(grade, grades) ? <SegundaChamada /> : grade ? (grade.result === 'F. NOTA' ? 'NÃO APTO' : grade.result) : 'Pendente'}
                                 </td>
                               </tr>
                             );

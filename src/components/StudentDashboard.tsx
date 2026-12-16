@@ -35,6 +35,7 @@ import { useEstagioSge, PainelEstagioSge } from './estagios/MeuProgressoSge';
 import { useOfertaEstagioSge, ordenarOfertas, InscricaoEstagioSge } from './estagios/InscricaoEstagioSge';
 import OrientacoesEstagioAluno from './estagios/OrientacoesEstagioAluno';
 import { resultadoLiberado, avisoResultadoConselho } from '../lib/resultadoAposConselho';
+import { aguardaSegundaChamada, SEGUNDA_CHAMADA_AFC } from '../lib/segundaChamadaAfc';
 
 interface StudentDashboardProps {
   studentId?: string;
@@ -431,6 +432,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
                   <tbody className="divide-y divide-slate-150 dark:divide-slate-800 font-semibold text-slate-800 dark:text-slate-200">
                     {studentSubjects.map(sub => {
                       const score = studentGrades.find(g => g.subjectId === sub.id);
+                      const segundaChamada = aguardaSegundaChamada(score, grades);
                       const absences = getStudentAbsences(activeStudent.id, sub.id);
                       return (
                         <tr key={sub.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-all group">
@@ -448,17 +450,17 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
                           <td className="py-2.5 px-2 text-center font-mono text-slate-500 dark:text-slate-400">
                             {absences.total}
                           </td>
-                          {!ocultaResultadoFicha && <td className="py-2.5 px-2 text-center font-black">{score ? score.concept : 'D'}</td>}
+                          {!ocultaResultadoFicha && <td className="py-2.5 px-2 text-center font-black">{segundaChamada ? '-' : score ? score.concept : 'D'}</td>}
                           {!ocultaResultadoFicha && (
                           <td className="py-2.5 px-3 text-right">
                             <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black tracking-wide ${
                               score?.result === 'APTO'
                                 ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400'
-                                : (score?.result === 'F. NOTA' || score?.result === 'REP. FALTAS' || score?.result === 'NÃO APTO')
+                                : !segundaChamada && (score?.result === 'F. NOTA' || score?.result === 'REP. FALTAS' || score?.result === 'NÃO APTO')
                                   ? 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400'
                                   : 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400'
                             }`}>
-                              {score ? (score.result === 'F. NOTA' ? 'REP. FALTAS' : score.result) : 'Pendente'}
+                              {segundaChamada ? SEGUNDA_CHAMADA_AFC : score ? (score.result === 'F. NOTA' ? 'REP. FALTAS' : score.result) : 'Pendente'}
                             </span>
                           </td>
                           )}
@@ -1386,6 +1388,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
                                 {clsSubjects.map(sub => {
                                   const score = classGrades.find(g => g.subjectId === sub.id);
                                   if (score?.hiddenFromHistory) return null;
+                                  const segundaChamada = aguardaSegundaChamada(score, grades);
                                   const absences = getStudentAbsences(activeStudent.id, sub.id, cls.id);
                                   return (
                                     <tr key={sub.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-850/20">
@@ -1424,9 +1427,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
                                             ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400' 
                                             : score?.concept === 'C' 
                                             ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400' 
+                                            : segundaChamada
+                                            ? 'text-slate-500 dark:text-slate-400'
                                             : 'bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400'
                                         }`}>
-                                          {score ? score.concept : 'D'}
+                                          {segundaChamada ? '-' : score ? score.concept : 'D'}
                                         </span>
                                       </td>
                                       )}
@@ -1435,9 +1440,11 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
                                         <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
                                           score?.result === 'APTO'
                                             ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                                            : segundaChamada
+                                            ? 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400'
                                             : 'bg-red-500/10 text-red-600 dark:text-red-400'
                                         }`}>
-                                          {score ? (score.result === 'F. NOTA' ? 'REP. FALTAS' : score.result) : 'Pendente'}
+                                          {segundaChamada ? SEGUNDA_CHAMADA_AFC : score ? (score.result === 'F. NOTA' ? 'REP. FALTAS' : score.result) : 'Pendente'}
                                         </span>
                                       </td>
                                       )}

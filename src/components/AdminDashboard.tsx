@@ -58,6 +58,7 @@ import {
 import { SpreadsheetImporter } from './SpreadsheetImporter';
 import { HistoricalDataImporter } from './HistoricalDataImporter';
 import { PrintModal } from './PrintModal';
+import { aguardaSegundaChamada, SEGUNDA_CHAMADA_AFC } from '../lib/segundaChamadaAfc';
 import { AcessosPresencaModule } from './AcessosPresencaModule';
 import { FichaCompletaModal } from './FichaCompletaModal';
 import { HistoricoMatriculasModule } from './HistoricoMatriculasModule';
@@ -5607,8 +5608,9 @@ export const AdminDashboard: React.FC = () => {
                               const s2Val = score?.s2 ?? 0;
                               const afcVal = score?.afc ?? null;
                               const pfVal = score?.pf ?? 0;
-                              const concept = score?.concept ?? 'D';
-                              const result = score?.result ?? 'Pendente';
+                              const segundaChamada = aguardaSegundaChamada(score, grades);
+                              const concept = segundaChamada ? '-' : score?.concept ?? 'D';
+                              const result = segundaChamada ? SEGUNDA_CHAMADA_AFC : score?.result ?? 'Pendente';
 
                               return (
                                 <tr key={subject.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-850/20 transition-all font-medium">
@@ -5633,6 +5635,7 @@ export const AdminDashboard: React.FC = () => {
                                       concept === 'A' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400' :
                                       concept === 'B' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-400' :
                                       concept === 'C' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-400' :
+                                      segundaChamada ? 'text-slate-500 dark:text-slate-400' :
                                       'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-400'
                                     }`}>
                                       {concept}
@@ -5644,7 +5647,7 @@ export const AdminDashboard: React.FC = () => {
                                         ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400' 
                                         : (result === 'F. NOTA' || result === 'REP. FALTAS') 
                                         ? 'bg-red-50 text-red-750 dark:bg-red-950/45 dark:text-red-400' 
-                                        : result === 'NÃO APTO' 
+                                        : (result === 'NÃO APTO' || segundaChamada)
                                         ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/45 dark:text-amber-400'
                                         : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                                     }`}>
