@@ -168,6 +168,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
         : subjects.filter(s => s.courseId === targetClass.courseId && s.module === targetClass.module))
     : [];
 
+  // A NOTA É SEMPRE A DA TURMA QUE ESTÁ NA TELA (16/12/2026). A disciplina é a mesma em todas as salas do módulo;
+  // quem mudou de sala tem duas linhas da mesma matéria, e pegar a primeira encontrada mostrava a linha vazia da
+  // sala antiga no lugar da nota. Só se a turma atual não tiver a linha é que vale a de outra sala (fora as ocultas).
+  const notaDaFicha = (subjectId: string) =>
+    studentGrades.find(g => g.subjectId === subjectId && g.classId === targetClass?.id)
+    ?? studentGrades.find(g => g.subjectId === subjectId && !g.hiddenFromHistory);
+
   // Filter student notifications and messages
   const studentNotifications = notifications.filter(n => n.userId === activeStudent.id);
   // MENSAGENS DO ALUNO: ACEITAR OS DOIS IDENTIFICADORES
@@ -431,7 +438,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ studentId })
                   </thead>
                   <tbody className="divide-y divide-slate-150 dark:divide-slate-800 font-semibold text-slate-800 dark:text-slate-200">
                     {studentSubjects.map(sub => {
-                      const score = studentGrades.find(g => g.subjectId === sub.id);
+                      const score = notaDaFicha(sub.id);
                       const segundaChamada = aguardaSegundaChamada(score, grades);
                       const absences = getStudentAbsences(activeStudent.id, sub.id);
                       return (
