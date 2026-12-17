@@ -32,6 +32,10 @@ export const SEGUNDA_CHAMADA_AFC = 'SEGUNDA CHAMADA AFC';
 // quando a AFC da matéria é lançada. O resultado gravado no banco não muda.
 const SEGUNDA_CHAMADA_EM_TUDO = new Set(['39d2e292-9741-4597-a3f5-4739441e3a36|class_enf_m1_matutino_2026_2']);
 
+// DECISÃO DA SECRETARIA (17/12/2026): estes alunos não fizeram a AFC e NÃO devem aparecer como segunda chamada. Fica o
+// resultado normal (NÃO APTO). Vale só para a turma indicada (aluno|turma).
+const SEM_SEGUNDA_CHAMADA = new Set(['aluno_25136034|class_enf_ead_m3_ead_2026_2', 'aluno_25236003|class_enf_ead_m3_ead_2026_2']);
+
 // Mapas antigos importados: lá a AFC em branco não quer dizer segunda chamada. De 2026/2 em diante a nota importada vale
 // como qualquer outra (o aluno que veio de outra turma tem as notas marcadas assim).
 const deSemestreAntigo = (n: Nota) => {
@@ -57,6 +61,7 @@ function temQuaseTodasAsNotas(nota: Nota, todas: Nota[]): boolean {
 /** true = mostrar "SEGUNDA CHAMADA AFC" nesta nota. `todas` = as notas que o usuário logado enxerga. */
 export function aguardaSegundaChamada(nota: Nota | undefined | null, todas: Nota[]): boolean {
   if (!nota || (nota.isHistoricalImport && deSemestreAntigo(nota))) return false;
+  if (SEM_SEGUNDA_CHAMADA.has(`${nota.studentId}|${nota.classId}`)) return false;
   if (SEGUNDA_CHAMADA_EM_TUDO.has(`${nota.studentId}|${nota.classId}`) && semAfc(nota) && (nota.result === 'NÃO APTO' || nota.result === 'REP. FALTAS')) return true;
   // Só troca o "NÃO APTO": reprovado por falta, dispensado, desistente e quem já passou ficam como estão.
   if (nota.result !== 'NÃO APTO' || !semAfc(nota)) return false;
