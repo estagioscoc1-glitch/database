@@ -30,6 +30,7 @@ import {
   sair as sairDoPortal,
   marcarSaida,
   carregarPerfil,
+  turmaDoAlunoLogado,
   sessaoAtual,
   idDoAlunoLogado,
   montarUsuario,
@@ -833,6 +834,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [bloqueioAlunos, setBloqueioAlunos] = useState<string | null>(null);
   const bloqueioAtivoRef = React.useRef(false);
   const papelRealRef = React.useRef<string | null>(null);
+  // Sala do aluno que entrou: algumas salas seguem fechadas (SALAS_FECHADAS).
+  const salaRealRef = React.useRef<{ conta: string; turma: string | null } | null>(null);
 
   const aplicarBloqueioAlunos = () => {
     if (!bloqueioAtivoRef.current) {
@@ -854,7 +857,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     const conferir = () => {
       if (bloqueioAtivoRef.current) return;
-      if (ehPapelDeAluno(papelRealRef.current) && alunoBloqueadoAgora()) aplicarBloqueioAlunos();
+      if (ehPapelDeAluno(papelRealRef.current) && alunoBloqueadoAgora(salaRealRef.current?.turma)) aplicarBloqueioAlunos();
     };
     const relogio = setInterval(conferir, 30000);
     const aoVoltar = () => { if (document.visibilityState === 'visible') conferir(); };
@@ -1210,6 +1213,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setBloqueioAlunos(null);          // sem sessão: tela de login, não o aviso
           bloqueioAtivoRef.current = false;
           papelRealRef.current = null;
+          salaRealRef.current = null;
           protegerEstadoMinimo();
           setCloudBackupStatus('offline');
           setIsLoading(false);
@@ -1231,7 +1235,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // rodada custa só a leitura do perfil acima.
         if (desmontado) return;
         papelRealRef.current = perfilInicial?.papel ?? null;
-        if (perfilInicial && ehPapelDeAluno(perfilInicial.papel) && alunoBloqueadoAgora()) {
+        const entrouAluno = !!perfilInicial && ehPapelDeAluno(perfilInicial.papel);
+        // A sala é lida uma vez por conta; nas próximas rodadas vem da memória.
+        if (perfilInicial && entrouAluno && salaRealRef.current?.conta !== perfilInicial.id) {
+          salaRealRef.current = { conta: perfilInicial.id, turma: await turmaDoAlunoLogado(perfilInicial.id) };
+          if (desmontado) return;
+        }
+        if (entrouAluno && alunoBloqueadoAgora(salaRealRef.current?.turma)) {
           aplicarBloqueioAlunos();
           setCloudBackupStatus('idle');
           uidCarregado = uidDaSessao;
@@ -3378,7 +3388,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resultado.usuario.role === UserRole.ADMIN ? 'ADMIN' :
         resultado.usuario.role === UserRole.STAFF ? 'SECRETARIA' :
         resultado.usuario.role === UserRole.TEACHER ? 'PROFESSOR' : 'ALUNO';
-      if (resultado.usuario.role === UserRole.STUDENT && alunoBloqueadoAgora()) {
+      salaRealRef.current = resultado.usuario.role === UserRole.STUDENT
+        ? { conta: resultado.usuario.contaId || resultado.usuario.id, turma: resultado.usuario.classId ?? null }
+        : null;
+      if (resultado.usuario.role === UserRole.STUDENT && alunoBloqueadoAgora(resultado.usuario.classId)) {
         aplicarBloqueioAlunos();
         return true;
       }

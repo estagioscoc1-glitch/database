@@ -1,28 +1,24 @@
 import React, { useEffect } from 'react';
 import { LogOut, CalendarClock } from 'lucide-react';
 import { Logo } from './Logo';
-import { alunoBloqueadoAgora } from '../lib/bloqueioAlunos';
 
 /**
  * Tela que o ALUNO vê durante o bloqueio de fechamento de notas
  * (ver src/lib/bloqueioAlunos.ts). Não pede nada ao banco.
  *
  * - "Sair": deixa outra pessoa (um professor, no mesmo computador) entrar.
- * - No horário da volta, a página se recarrega sozinha e o aluno entra
- *   normalmente, sem digitar a senha de novo.
+ * - Quem vê este aviso é de uma sala ainda fechada, sem hora marcada para
+ *   abrir. Ao voltar para a aba depois de 5 minutos, a página se recarrega e
+ *   confere de novo: se a sala foi liberada, o aluno entra sem digitar a senha.
  */
 export const PortalBloqueadoAlunos: React.FC<{ mensagem: string; onSair: () => void }> = ({ mensagem, onSair }) => {
   useEffect(() => {
-    const conferir = () => {
-      if (!alunoBloqueadoAgora()) window.location.reload();
+    const abertoEm = Date.now();
+    const aoVoltar = () => {
+      if (document.visibilityState === 'visible' && Date.now() - abertoEm > 5 * 60000) window.location.reload();
     };
-    const relogio = setInterval(conferir, 60000);
-    const aoVoltar = () => { if (document.visibilityState === 'visible') conferir(); };
     document.addEventListener('visibilitychange', aoVoltar);
-    return () => {
-      clearInterval(relogio);
-      document.removeEventListener('visibilitychange', aoVoltar);
-    };
+    return () => document.removeEventListener('visibilitychange', aoVoltar);
   }, []);
 
   return (

@@ -453,6 +453,20 @@ export async function idDoAlunoLogado(usuarioId: string): Promise<string | null>
   return (data as { id: string } | null)?.id ?? null;
 }
 
+/** Sala (turma) do aluno logado, para o bloqueio por sala (src/lib/bloqueioAlunos.ts). */
+export async function turmaDoAlunoLogado(usuarioId: string): Promise<string | null> {
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    const { data, error } = await supabase
+      .from('alunos')
+      .select('turma_id')
+      .eq('usuario_id', usuarioId)
+      .maybeSingle();
+    if (!error) return (data as { turma_id: string | null } | null)?.turma_id ?? null;
+    console.warn('[Supabase] Falha ao localizar a sala do aluno:', error.message);
+  }
+  return null;
+}
+
 /** Monta o objeto User no formato que o resto do sistema já espera. */
 export async function montarUsuario(perfil: PerfilUsuario): Promise<User> {
   const base: User = {
