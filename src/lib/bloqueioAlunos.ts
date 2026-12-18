@@ -34,8 +34,6 @@ export const BLOQUEIO_ALUNOS = {
 /** Salas (id da turma no banco) que continuam fechadas até a escola liberar. */
 export const SALAS_FECHADAS: string[] = [
   'class_enf_m1_sab_2026_2',      // 2A FS   — Primeiros Socorros e Farmacologia
-  'class_rad_m1_noturno_2026_2',  // 2A NOT  — Primeiros Socorros
-  'class_seg_m1_noturno_2026_2',  // 2D NOT  — Primeiros Socorros
   'class_enf_ead_m3_ead_2026_2',  // EAD III — Estado Grave, Geriatria e Urgências
 ];
 
